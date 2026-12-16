@@ -2,6 +2,16 @@
 
 > 記錄專案的開發進程、每次提交的內容與改動方向。
 
+## [2026-12-17] feat(sharing): 新增公開行程唯讀瀏覽與安全資料投影 (v2.7.0)
+
+- Hash: `TBD`
+- 變更範圍: `firestore.rules`, `functions/src/publicTrip.ts`, `functions/src/index.ts`, `PlanView.vue`, `CollectionView.vue`, `PublicTripsView.vue`, `PublicEmptyView.vue`, `BottomNav.vue`
+- 詳細內容:
+  - **公開資料安全**: 以 `publicTrips` 白名單欄位投影供訪客讀取；行程圖片、備註、訂位、費用、旅伴等私人欄位不會寫入公開文件。
+  - **共用頁面體驗**: 訪客沿用行程時間軸與七項導覽；公開收藏可查看標題、連結、來源、分類與標籤，備註與圖片保留登入提示位置且不提供資料。
+  - **唯讀頁面**: 預訂、記帳、準備與更多顯示功能說明，不載入私有資料或提供操作。
+  - **同步與驗證**: 新增行程、行程項目與收藏的公開投影同步函式，以及前端與投影測試。
+
 ---
 
 ## 📅 提交歷史

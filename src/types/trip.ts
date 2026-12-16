@@ -179,6 +179,7 @@ export const TripSchema = z.object({
   coverImage: z.url().or(z.string().optional()),
   countdown: z.number().optional(),
   status: TripStatusSchema,
+  isPublic: z.boolean().optional(),
   members: z.array(TripMemberSchema).optional(),
 
   // 嵌入式資料

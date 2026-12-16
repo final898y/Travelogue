@@ -95,6 +95,8 @@ Firebase Functions v2 預設會阻擋未驗證的預檢請求 (OPTIONS)，須手
 
 ## 開發文件 (Documentation)
 
+- [**公開行程與權限 (PUBLIC_SHARING.md)**](./docs/PUBLIC_SHARING.md): 說明訪客可見欄位、資料投影與部署方式。
+
 - [**技術架構說明書 (TECHNICAL_SPEC.md)**](./docs/TECHNICAL_SPEC.md): 包含數據模型、Store 設計、元件樹。
 - [**匯率 API 規格說明 (CURRENCY_API_SPEC.md)**](./docs/external_api/CURRENCY_API_SPEC.md): 詳述 BOT/Visa/Mastercard 匯率來源與 CSV 格式。
 - [**UI/UX 設計規範 (UI_UX_DESIGN.md)**](./docs/UI_UX_DESIGN.md): 包含設計準則、色彩系統。
@@ -123,5 +125,5 @@ Firebase Functions v2 預設會阻擋未驗證的預檢請求 (OPTIONS)，須手
 
 ---
 
-**Version**: 2.6.5
+**Version**: 2.7.0
 **License**: MIT

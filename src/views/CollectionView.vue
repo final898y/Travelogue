@@ -3,6 +3,8 @@ import { onMounted, onUnmounted, ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { useCollectionStore } from "../stores/collectionStore";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../services/firebase";
 import { useUIStore } from "../stores/uiStore";
 import BaseBottomSheet from "../components/ui/BaseBottomSheet.vue";
 import CollectionForm from "../components/trip/CollectionForm.vue";
@@ -21,13 +23,32 @@ import {
   ImageIcon,
 } from "../assets/icons";
 import type { Collection, Image } from "../types/trip";
+import type { PublicCollection } from "../types/public-trip";
 
 const route = useRoute();
 const router = useRouter();
 const collectionStore = useCollectionStore();
 const uiStore = useUIStore();
-const { collections, allTags } = storeToRefs(collectionStore);
+const { collections } = storeToRefs(collectionStore);
 const tripId = route.params.id as string;
+const isPublicView = computed(() => route.meta?.publicView === true);
+const publicCollections = ref<PublicCollection[]>([]);
+const publicLoading = ref(false);
+const publicLoadError = ref(false);
+const visibleCollections = computed(() =>
+  isPublicView.value ? publicCollections.value : collections.value,
+);
+const allTags = computed(() =>
+  Array.from(
+    new Set(
+      visibleCollections.value.flatMap((item) =>
+        (item.tags || []).filter(
+          (tag) => typeof tag === "string" && tag.trim(),
+        ),
+      ),
+    ),
+  ).sort(),
+);
 
 const categories = [
   "全部",
@@ -47,6 +68,8 @@ const isSheetOpen = ref(false);
 const isFormDirty = ref(false);
 const currentCollection = ref<Partial<Collection> | null>(null);
 const isSaving = ref(false);
+const selectedPublicCollection = ref<PublicCollection | null>(null);
+const isPublicDetailOpen = ref(false);
 
 // Lightbox state
 const isLightboxOpen = ref(false);
@@ -56,7 +79,25 @@ let unsubscribe: (() => void) | null = null;
 
 onMounted(() => {
   if (tripId) {
-    unsubscribe = collectionStore.subscribeToCollections(tripId);
+    if (isPublicView.value) {
+      publicLoading.value = true;
+      getDoc(doc(db, "publicTrips", tripId))
+        .then((snapshot) => {
+          if (snapshot.exists()) {
+            publicCollections.value =
+              (snapshot.data().collections as PublicCollection[]) || [];
+          }
+        })
+        .catch((error) => {
+          console.error("Failed to load public collections:", error);
+          publicLoadError.value = true;
+        })
+        .finally(() => {
+          publicLoading.value = false;
+        });
+    } else {
+      unsubscribe = collectionStore.subscribeToCollections(tripId);
+    }
   }
 });
 
@@ -65,7 +106,7 @@ onUnmounted(() => {
 });
 
 const filteredCollections = computed(() => {
-  let result = collections.value;
+  let result: Array<Collection | PublicCollection> = visibleCollections.value;
 
   // 分類篩選
   if (activeFilter.value !== "全部") {
@@ -89,15 +130,41 @@ const toggleTag = (tag: string) => {
 };
 
 const goBack = () => {
-  router.push("/");
+  router.push(isPublicView.value ? `/public/${tripId}/plan` : "/");
 };
 
 const openEditSheet = (item?: Collection) => {
+  if (isPublicView.value) return;
   isFormDirty.value = false;
   currentCollection.value = item
     ? { ...item, tags: item.tags || [] }
     : { source: "web", category: "未分類", tags: [] };
   isSheetOpen.value = true;
+};
+
+const handleItemClick = (item: Collection | PublicCollection) => {
+  if (isPublicView.value) {
+    selectedPublicCollection.value = item as PublicCollection;
+    isPublicDetailOpen.value = true;
+    return;
+  }
+  openEditSheet(item as Collection);
+};
+
+const closePublicDetail = () => {
+  isPublicDetailOpen.value = false;
+  selectedPublicCollection.value = null;
+};
+
+const sourceLabel = (source: PublicCollection["source"]) => {
+  const labels: Record<PublicCollection["source"], string> = {
+    threads: "Threads",
+    instagram: "Instagram",
+    web: "網站",
+    youtube: "YouTube",
+    other: "其他來源",
+  };
+  return labels[source];
 };
 
 const handleCloseSheet = () => {
@@ -244,8 +311,14 @@ const handleDeleteCollection = async () => {
     </header>
 
     <main class="px-6 mt-2">
+      <p v-if="publicLoading" class="py-12 text-center text-gray-500">
+        正在載入公開收藏…
+      </p>
+      <p v-else-if="publicLoadError" class="py-12 text-center text-coral-red">
+        公開收藏載入失敗，請稍後再試。
+      </p>
       <div
-        v-if="filteredCollections.length === 0"
+        v-else-if="filteredCollections.length === 0"
         class="py-20 text-center bg-white/50 rounded-3xl border-2 border-dashed border-forest-100"
       >
         <div class="text-forest-200 mb-2 flex justify-center">
@@ -256,12 +329,16 @@ const handleDeleteCollection = async () => {
         </p>
       </div>
 
-      <div class="grid gap-4">
+      <div v-if="!publicLoading && !publicLoadError" class="grid gap-4">
         <div
           v-for="item in filteredCollections"
           :key="item.id"
-          @click="openEditSheet(item)"
-          class="card-base group cursor-pointer hover:shadow-soft-lg active:scale-[0.98] transition-all"
+          @click="handleItemClick(item)"
+          @keydown.enter="handleItemClick(item)"
+          :role="isPublicView ? 'button' : undefined"
+          :tabindex="isPublicView ? 0 : undefined"
+          class="card-base group transition-all"
+          :class="'cursor-pointer hover:shadow-soft-lg active:scale-[0.98]'"
         >
           <div class="flex justify-between items-start mb-2">
             <a
@@ -315,8 +392,11 @@ const handleDeleteCollection = async () => {
               >
                 {{ item.title }}
               </h3>
+              <p v-if="isPublicView" class="mb-2 text-xs italic text-gray-400">
+                備註僅登入後可查看
+              </p>
               <p
-                v-if="item.note"
+                v-else-if="item.note"
                 class="text-xs text-gray-500 line-clamp-2 mb-2 italic"
               >
                 "{{ item.note }}"
@@ -325,7 +405,15 @@ const handleDeleteCollection = async () => {
 
             <!-- Thumbnail with Stack Effect -->
             <div
-              v-if="item.images && item.images.length > 0"
+              v-if="isPublicView"
+              class="flex h-16 w-16 flex-shrink-0 flex-col items-center justify-center rounded-xl border border-forest-50 bg-forest-50/60 text-forest-300"
+              aria-label="圖片僅登入後可查看"
+            >
+              <ImageIcon :size="18" />
+              <span class="mt-1 text-[8px]">登入查看</span>
+            </div>
+            <div
+              v-else-if="item.images && item.images.length > 0"
               @click="openLightbox($event, item.images)"
               class="relative w-16 h-16 flex-shrink-0 group/img"
             >
@@ -376,6 +464,7 @@ const handleDeleteCollection = async () => {
 
     <!-- FAB -->
     <button
+      v-if="!isPublicView"
       @click="openEditSheet()"
       class="fixed bottom-28 right-6 w-14 h-14 bg-forest-400 text-white rounded-2xl shadow-soft-lg hover:bg-forest-500 hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer z-50"
     >
@@ -384,6 +473,7 @@ const handleDeleteCollection = async () => {
 
     <!-- Edit Collection Sheet -->
     <BaseBottomSheet
+      v-if="!isPublicView"
       :is-open="isSheetOpen"
       :title="currentCollection?.id ? '編輯收集' : '新增收集'"
       :has-unsaved-changes="isFormDirty"
@@ -398,8 +488,82 @@ const handleDeleteCollection = async () => {
       />
     </BaseBottomSheet>
 
+    <BaseBottomSheet
+      v-if="isPublicView"
+      :is-open="isPublicDetailOpen"
+      title="收藏資料"
+      @close="closePublicDetail"
+    >
+      <article v-if="selectedPublicCollection" class="space-y-5 pb-6">
+        <div>
+          <h2 class="text-xl font-bold text-forest-800">
+            {{ selectedPublicCollection.title }}
+          </h2>
+          <p class="mt-2 text-sm text-gray-500">
+            {{ sourceLabel(selectedPublicCollection.source) }}
+            <span v-if="selectedPublicCollection.category">
+              · {{ selectedPublicCollection.category }}
+            </span>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <span
+            v-for="tag in selectedPublicCollection.tags"
+            :key="tag"
+            class="rounded-full bg-forest-50 px-3 py-1 text-xs font-medium text-forest-500"
+          >
+            #{{ tag }}
+          </span>
+        </div>
+
+        <div class="rounded-2xl bg-forest-50/60 p-4">
+          <p class="mb-1 text-xs font-bold text-forest-400">備註</p>
+          <p class="text-sm text-gray-400">登入白名單帳號後可查看</p>
+        </div>
+
+        <div
+          class="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-forest-100 bg-forest-50/40 text-forest-300"
+          aria-label="圖片僅登入後可查看"
+        >
+          <ImageIcon :size="24" />
+          <p class="mt-2 text-xs">圖片登入後可查看</p>
+        </div>
+
+        <div class="space-y-3 border-t border-forest-50 pt-4">
+          <a
+            :href="selectedPublicCollection.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block break-all text-sm font-bold text-forest-500 underline"
+          >
+            開啟收藏來源
+          </a>
+          <a
+            v-if="selectedPublicCollection.websiteUrl"
+            :href="selectedPublicCollection.websiteUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block break-all text-sm text-forest-500 underline"
+          >
+            開啟官方網站
+          </a>
+          <a
+            v-if="selectedPublicCollection.mapUrl"
+            :href="selectedPublicCollection.mapUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block break-all text-sm text-forest-500 underline"
+          >
+            在地圖中查看
+          </a>
+        </div>
+      </article>
+    </BaseBottomSheet>
+
     <!-- Lightbox -->
     <BaseImageLightbox
+      v-if="!isPublicView"
       :is-open="isLightboxOpen"
       :images="lightboxImages"
       @close="isLightboxOpen = false"

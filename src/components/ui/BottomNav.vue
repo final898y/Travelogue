@@ -1,8 +1,4 @@
 <script setup lang="ts">
-/**
- * BottomNav Component
- * Refactored to use router-link for real navigation.
- */
 import { computed } from "vue";
 import { useRoute } from "vue-router";
 import {
@@ -18,9 +14,87 @@ import {
 const route = useRoute();
 
 const navItems = computed(() => {
-  // 動態獲取當前的 tripId
-  const tripId = route.params.id;
+  if (route.meta?.publicView === true) {
+    const publicTripPath = `/public/${route.params.id}`;
+    return [
+      { id: "home", label: "首頁", path: "/public", icon: Home },
+      { id: "plan", label: "行程", path: `${publicTripPath}/plan`, icon: Map },
+      {
+        id: "booking",
+        label: "預訂",
+        path: `${publicTripPath}/booking`,
+        icon: Ticket,
+      },
+      {
+        id: "expense",
+        label: "記帳",
+        path: `${publicTripPath}/expense`,
+        icon: Wallet,
+      },
+      {
+        id: "collection",
+        label: "資料",
+        path: `${publicTripPath}/collection`,
+        icon: Bookmark,
+      },
+      {
+        id: "preparation",
+        label: "準備",
+        path: `${publicTripPath}/preparation`,
+        icon: CheckSquare,
+      },
+      {
+        id: "setting",
+        label: "更多",
+        path: `${publicTripPath}/setting`,
+        icon: Settings,
+      },
+    ];
+  }
 
+  if (route.name === "public-trips") {
+    return [
+      { id: "home", label: "首頁", path: "/public", icon: Home },
+      { id: "plan", label: "行程", path: "/public", disabled: true, icon: Map },
+      {
+        id: "booking",
+        label: "預訂",
+        path: "/public",
+        disabled: true,
+        icon: Ticket,
+      },
+      {
+        id: "expense",
+        label: "記帳",
+        path: "/public",
+        disabled: true,
+        icon: Wallet,
+      },
+      {
+        id: "collection",
+        label: "資料",
+        path: "/public",
+        disabled: true,
+        icon: Bookmark,
+      },
+      {
+        id: "preparation",
+        label: "準備",
+        path: "/public",
+        disabled: true,
+        icon: CheckSquare,
+      },
+      {
+        id: "setting",
+        label: "更多",
+        path: "/public",
+        disabled: true,
+        icon: Settings,
+      },
+    ];
+  }
+
+  const tripId = route.params.id;
   return [
     { id: "home", label: "首頁", path: "/", icon: Home },
     {
@@ -69,6 +143,10 @@ const navItems = computed(() => {
 });
 
 const activeTab = computed(() => {
+  if (route.meta?.publicView === true) {
+    return typeof route.meta.publicTab === "string" ? route.meta.publicTab : "";
+  }
+  if (route.name === "public-trips") return "home";
   const path = route.path;
   if (path === "/") return "home";
   if (path.startsWith("/plan")) return "plan";
@@ -95,7 +173,7 @@ const activeTab = computed(() => {
           activeTab === item.id
             ? 'text-forest-500 scale-110'
             : 'text-forest-200 hover:text-forest-300',
-          item.disabled && route.path === '/'
+          item.disabled
             ? 'opacity-30 cursor-not-allowed pointer-events-none'
             : 'cursor-pointer',
         ]"
@@ -107,8 +185,6 @@ const activeTab = computed(() => {
           class="transition-transform"
         />
         <span class="text-[10px] mt-1 font-bold">{{ item.label }}</span>
-
-        <!-- Active Dot Indicator -->
         <div
           v-if="activeTab === item.id"
           class="absolute -bottom-1 w-1 h-1 bg-forest-400 rounded-full animate-pulse"

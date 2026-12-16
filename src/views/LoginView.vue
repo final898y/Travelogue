@@ -54,6 +54,12 @@ const handleGoogleLogin = async () => {
       <div class="mt-8 text-center text-sm text-gray-500">
         登入即代表您同意服務條款與隱私政策
       </div>
+      <button
+        class="mt-4 w-full text-sm font-bold text-forest-500"
+        @click="router.push('/public')"
+      >
+        瀏覽公開行程
+      </button>
     </BaseCard>
   </div>
 </template>

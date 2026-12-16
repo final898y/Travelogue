@@ -14,6 +14,56 @@ const router = createRouter({
       meta: { requiresAuth: false },
     },
     {
+      path: "/public",
+      name: "public-trips",
+      component: () => import("../views/PublicTripsView.vue"),
+      meta: { requiresAuth: false },
+    },
+    {
+      path: "/public/:id/plan",
+      name: "public-plan",
+      component: () => import("../views/PlanView.vue"),
+      meta: { requiresAuth: false, publicView: true, publicTab: "plan" },
+    },
+    {
+      path: "/public/:id/booking",
+      name: "public-booking",
+      component: () => import("../views/PublicEmptyView.vue"),
+      meta: { requiresAuth: false, publicView: true, publicTab: "booking" },
+    },
+    {
+      path: "/public/:id/expense",
+      name: "public-expense",
+      component: () => import("../views/PublicEmptyView.vue"),
+      meta: { requiresAuth: false, publicView: true, publicTab: "expense" },
+    },
+    {
+      path: "/public/:id/collection",
+      name: "public-collection",
+      component: () => import("../views/CollectionView.vue"),
+      meta: {
+        requiresAuth: false,
+        publicView: true,
+        publicTab: "collection",
+      },
+    },
+    {
+      path: "/public/:id/preparation",
+      name: "public-preparation",
+      component: () => import("../views/PublicEmptyView.vue"),
+      meta: {
+        requiresAuth: false,
+        publicView: true,
+        publicTab: "preparation",
+      },
+    },
+    {
+      path: "/public/:id/setting",
+      name: "public-setting",
+      component: () => import("../views/PublicEmptyView.vue"),
+      meta: { requiresAuth: false, publicView: true, publicTab: "setting" },
+    },
+    {
       path: "/",
       name: "home",
       component: HomeView,

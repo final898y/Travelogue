@@ -2,7 +2,7 @@ import { computed, type Ref } from "vue";
 import type { Trip, DateItem, Activity, DailyPlan } from "../types/trip";
 
 export function useTripDetails(
-  trip: Ref<Trip | undefined>,
+  trip: Ref<Pick<Trip, "startDate" | "endDate"> | undefined>,
   plans: Ref<DailyPlan[]>,
   selectedDate: Ref<string>,
 ) {

@@ -3,12 +3,53 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { setGlobalOptions } from "firebase-functions";
 import * as logger from "firebase-functions/logger";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { createPublicTrip } from "./publicTrip.js";
 
 // 初始化 Admin SDK
 initializeApp();
 
 // 全局設定：限制實例數量以控制預算
 setGlobalOptions({ maxInstances: 5, region: "asia-east1" });
+
+const refreshPublicTrip = async (tripId: string) => {
+  const db = getFirestore();
+  const tripRef = db.collection("trips").doc(tripId);
+  const tripSnap = await tripRef.get();
+  const publicRef = db.collection("publicTrips").doc(tripId);
+  if (!tripSnap.exists) {
+    await publicRef.delete().catch(() => undefined);
+    return;
+  }
+  const trip = tripSnap.data()!;
+  if (trip.isPublic !== true) {
+    await publicRef.delete().catch(() => undefined);
+    return;
+  }
+  const plansSnap = await tripRef.collection("plans").get();
+  const collectionsSnap = await tripRef.collection("collections").get();
+  const projection = createPublicTrip(
+    trip,
+    plansSnap.docs.map((plan) => plan.data()),
+    collectionsSnap.docs.map((item) => ({ ...item.data(), id: item.id })),
+  );
+  if (projection) await publicRef.set(projection);
+};
+
+export const publishPublicTrip = onDocumentWritten(
+  "trips/{tripId}",
+  async (event) => refreshPublicTrip(event.params.tripId),
+);
+
+export const refreshPublicTripPlan = onDocumentWritten(
+  "trips/{tripId}/plans/{planId}",
+  async (event) => refreshPublicTrip(event.params.tripId),
+);
+
+export const refreshPublicTripCollection = onDocumentWritten(
+  "trips/{tripId}/collections/{itemId}",
+  async (event) => refreshPublicTrip(event.params.tripId),
+);
 
 /**
  * 取得匯率雲端函式 (改由台灣銀行資料來源)

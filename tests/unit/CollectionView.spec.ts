@@ -1,24 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createTestingPinia } from "@pinia/testing";
 import CollectionView from "../../src/views/CollectionView.vue";
 import { useCollectionStore } from "../../src/stores/collectionStore";
-import { useUIStore } from "../../src/stores/uiStore";
-import { ref } from "vue";
 
-// Mock vue-router
-const mockRoute = {
-  params: { id: "trip-123" },
-};
-const mockRouter = {
-  push: vi.fn(),
-};
+const { mockRoute, mockRouter, getDoc, doc } = vi.hoisted(() => ({
+  mockRoute: {
+    params: { id: "trip-123" },
+    meta: {} as Record<string, unknown>,
+  },
+  mockRouter: { push: vi.fn() },
+  getDoc: vi.fn(),
+  doc: vi.fn(),
+}));
+
 vi.mock("vue-router", () => ({
   useRoute: () => mockRoute,
   useRouter: () => mockRouter,
 }));
+vi.mock("firebase/firestore", () => ({ getDoc, doc }));
+vi.mock("../../src/services/firebase", () => ({ db: {} }));
 
-// Mock icons
 vi.mock("../../src/assets/icons", () => ({
   ChevronLeft: { template: "<svg />" },
   AtSign: { template: "<svg />" },
@@ -33,7 +35,6 @@ vi.mock("../../src/assets/icons", () => ({
   ImageIcon: { template: "<svg />" },
 }));
 
-// Stub components
 const stubs = {
   BaseBottomSheet: {
     template: "<div class='stub-bottom-sheet'><slot /></div>",
@@ -43,84 +44,111 @@ const stubs = {
     template: "<div class='stub-collection-form' />",
     props: ["initialData"],
   },
-  BaseImageLightbox: {
-    template: "<div class='stub-lightbox' />",
-  },
+  BaseImageLightbox: { template: "<div class='stub-lightbox' />" },
 };
 
-describe("CollectionView.vue", () => {
-  let pinia: any;
+describe("CollectionView", () => {
+  let pinia: ReturnType<typeof createTestingPinia>;
 
   beforeEach(() => {
+    mockRoute.meta = {};
+    mockRoute.params.id = "trip-123";
+    vi.clearAllMocks();
     pinia = createTestingPinia({
       createSpy: vi.fn,
-      initialState: {
-        collection: {
-          collections: [],
-          loading: false,
-        },
-      },
+      initialState: { collection: { collections: [], loading: false } },
     });
-    vi.clearAllMocks();
   });
 
-  const mountView = () => {
-    return mount(CollectionView, {
-      global: {
-        plugins: [pinia],
-        stubs,
-      },
-    });
-  };
+  const mountView = () =>
+    mount(CollectionView, { global: { plugins: [pinia], stubs } });
 
-  it("當執行新增收集時，即使表單回傳了預產生的 ID，也應調用 addCollection", async () => {
+  it("adds a collection with its generated id", async () => {
     const wrapper = mountView();
     const store = useCollectionStore();
-
-    // 1. 模擬點擊新增按鈕 (不帶參數呼叫 openEditSheet)
-    // 透過直接存取組件實例來呼叫方法 (方便測試內部的 handleSave 邏輯)
-    const vm = wrapper.vm as any;
-    vm.openEditSheet();
-
-    // 2. 模擬 CollectionForm 觸發 save 事件回傳資料 (帶有自動產生的 ID)
-    const newItemWithId = {
-      id: "new-uuid-123",
-      title: "新景點",
-      url: "https://test.com",
+    const vm = wrapper.vm as unknown as {
+      openEditSheet: () => void;
+      handleSaveCollection: (item: {
+        id: string;
+        title: string;
+        url: string;
+      }) => Promise<void>;
     };
-    
-    await vm.handleSaveCollection(newItemWithId);
 
-    // 3. 驗證是否調用了 addCollection 而非 updateCollection
-    expect(store.addCollection).toHaveBeenCalledWith("trip-123", newItemWithId);
+    vm.openEditSheet();
+    const item = {
+      id: "new-uuid-123",
+      title: "New place",
+      url: "https://example.com",
+    };
+    await vm.handleSaveCollection(item);
+
+    expect(store.addCollection).toHaveBeenCalledWith("trip-123", item);
     expect(store.updateCollection).not.toHaveBeenCalled();
   });
 
-  it("當執行編輯現有項目時，應調用 updateCollection", async () => {
+  it("updates an existing collection", async () => {
     const wrapper = mountView();
     const store = useCollectionStore();
-
-    const existingItem = {
+    const vm = wrapper.vm as unknown as {
+      openEditSheet: (item: {
+        id: string;
+        title: string;
+        url: string;
+        tags: string[];
+      }) => void;
+      handleSaveCollection: (item: {
+        id: string;
+        title: string;
+        url: string;
+        tags: string[];
+      }) => Promise<void>;
+    };
+    const item = {
       id: "existing-id",
-      title: "舊景點",
-      url: "https://old.com",
+      title: "Old title",
+      url: "https://old.example",
       tags: [],
     };
 
-    // 1. 模擬開啟編輯 Sheet
-    const vm = wrapper.vm as any;
-    vm.openEditSheet(existingItem);
+    vm.openEditSheet(item);
+    const updated = { ...item, title: "Updated title" };
+    await vm.handleSaveCollection(updated);
 
-    // 2. 模擬儲存變更
-    const updatedItem = { ...existingItem, title: "更新後的標題" };
-    await vm.handleSaveCollection(updatedItem);
-
-    // 3. 驗證是否調用了 updateCollection
     expect(store.updateCollection).toHaveBeenCalledWith(
       "trip-123",
-      existingItem.id,
-      updatedItem
+      item.id,
+      updated,
     );
     expect(store.addCollection).not.toHaveBeenCalled();
+  });
+
+  it("opens public collection details while keeping note and image slots private", async () => {
+    mockRoute.meta = { publicView: true, publicTab: "collection" };
+    doc.mockReturnValue({ path: "publicTrips/trip-123" });
+    getDoc.mockResolvedValue({
+      exists: () => true,
+      data: () => ({
+        collections: [
+          {
+            id: "collection-1",
+            title: "Public cafe",
+            url: "https://example.com",
+            source: "web",
+            category: "food",
+            tags: ["coffee"],
+          },
+        ],
+      }),
+    });
+
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.find(".card-base.group").trigger("click");
+
+    expect(wrapper.text()).toContain("Public cafe");
+    expect(wrapper.text()).toContain("開啟收藏來源");
+    expect(wrapper.text()).toContain("登入白名單帳號後可查看");
+    expect(wrapper.text()).toContain("圖片登入後可查看");
   });
 });

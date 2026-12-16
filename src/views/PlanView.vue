@@ -5,6 +5,8 @@
  */
 import { ref, computed, onMounted, onUnmounted, toRefs, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../services/firebase";
 import { useTripStore } from "../stores/tripStore";
 import { usePlanStore } from "../stores/planStore";
 import { useUIStore } from "../stores/uiStore";
@@ -15,7 +17,8 @@ import TimelineItem from "../components/trip/TimelineItem.vue";
 import BaseBottomSheet from "../components/ui/BaseBottomSheet.vue";
 import ActivityForm from "../components/trip/ActivityForm.vue";
 import { Map, Plus } from "../assets/icons";
-import type { Activity } from "../types/trip";
+import type { Activity, DailyPlan, Trip } from "../types/trip";
+import type { PublicTrip } from "../types/public-trip";
 
 const router = useRouter();
 const route = useRoute();
@@ -25,8 +28,18 @@ const uiStore = useUIStore();
 const { currentTripPlans } = toRefs(planStore);
 
 const tripId = route.params.id as string;
-const trip = computed(() =>
-  tripStore.trips.find((t) => String(t.id) === tripId),
+const isPublicView = computed(() => route.meta?.publicView === true);
+const publicTrip = ref<PublicTrip | null>(null);
+const publicPlans = ref<DailyPlan[]>([]);
+const publicLoading = ref(false);
+const publicLoadError = ref(false);
+const trip = computed<Trip | PublicTrip | undefined>(() =>
+  isPublicView.value
+    ? (publicTrip.value ?? undefined)
+    : tripStore.trips.find((t) => String(t.id) === tripId),
+);
+const plansForView = computed(() =>
+  isPublicView.value ? publicPlans.value : currentTripPlans.value,
 );
 
 const selectedDate = ref("");
@@ -37,7 +50,7 @@ const currentActivity = ref<Partial<Activity> | null>(null);
 // 使用 Composable 處理邏輯
 const { dates, currentDayIndex, planItems } = useTripDetails(
   trip,
-  currentTripPlans,
+  plansForView,
   selectedDate,
 );
 
@@ -57,6 +70,37 @@ const isSaving = ref(false);
 
 let unsubscribePlans: (() => void) | null = null;
 
+const loadPublicTrip = async () => {
+  publicLoading.value = true;
+  publicLoadError.value = false;
+  try {
+    const snapshot = await getDoc(doc(db, "publicTrips", tripId));
+    if (!snapshot.exists()) {
+      publicTrip.value = null;
+      return;
+    }
+
+    const data = snapshot.data() as Omit<PublicTrip, "id">;
+    publicTrip.value = { ...data, id: snapshot.id };
+    publicPlans.value = data.days.map((day) => ({
+      tripId,
+      date: day.date,
+      activities: [...day.activities]
+        .sort((a, b) => a.time.localeCompare(b.time))
+        .map((activity, index, all) => ({
+          ...activity,
+          id: `${day.date}-${index}`,
+          isLast: index === all.length - 1,
+        })),
+    }));
+  } catch (error) {
+    console.error("Failed to load public itinerary:", error);
+    publicLoadError.value = true;
+  } finally {
+    publicLoading.value = false;
+  }
+};
+
 // 當 trip 資料載入後，自動設定初始顯示日期
 watch(
   trip,
@@ -70,6 +114,11 @@ watch(
 
 // Set initial date when trip is loaded
 onMounted(async () => {
+  if (isPublicView.value) {
+    await loadPublicTrip();
+    return;
+  }
+
   if (tripStore.trips.length === 0) {
     // 若直接進入此頁面，啟動訂閱以獲取旅程清單
     tripStore.subscribeToTrips();
@@ -86,10 +135,11 @@ onUnmounted(() => {
 });
 
 const goBack = () => {
-  router.push("/");
+  router.push(isPublicView.value ? "/public" : "/");
 };
 
 const openEditSheet = (activity?: Activity) => {
+  if (isPublicView.value) return;
   isFormDirty.value = false;
   if (activity) {
     currentActivity.value = { ...activity };
@@ -198,6 +248,9 @@ const handleDeleteActivity = async () => {
         :weather="weather"
         @click-back="goBack"
       />
+      <p v-if="isPublicView" class="mt-3 text-center text-xs text-forest-400">
+        公開瀏覽模式 · 行程僅供查看
+      </p>
     </div>
 
     <!-- Date Picker -->
@@ -207,30 +260,49 @@ const handleDeleteActivity = async () => {
 
     <!-- Timeline Content -->
     <main class="mt-6 px-6">
-      <div class="flex justify-between items-center mb-6">
-        <h3 class="text-lg font-rounded font-bold text-forest-800">
-          Day {{ currentDayIndex }} 行程安排
-        </h3>
-        <button
-          class="text-forest-400 text-xs font-bold hover:text-forest-600 transition-colors flex items-center gap-1 cursor-pointer"
-        >
-          <Map :size="16" />
-          查看地圖
-        </button>
+      <div v-if="publicLoading" class="py-12 text-center text-gray-500">
+        正在載入公開行程…
       </div>
+      <div
+        v-else-if="isPublicView && publicLoadError"
+        class="py-12 text-center text-coral-red"
+      >
+        公開行程載入失敗，請稍後再試。
+      </div>
+      <div
+        v-else-if="isPublicView && !trip"
+        class="py-12 text-center text-gray-500"
+      >
+        找不到這份公開行程。
+      </div>
+      <template v-else>
+        <div class="flex justify-between items-center mb-6">
+          <h3 class="text-lg font-rounded font-bold text-forest-800">
+            Day {{ currentDayIndex }} 行程安排
+          </h3>
+          <button
+            class="text-forest-400 text-xs font-bold hover:text-forest-600 transition-colors flex items-center gap-1 cursor-pointer"
+          >
+            <Map :size="16" />
+            查看地圖
+          </button>
+        </div>
 
-      <div class="relative">
-        <TimelineItem
-          v-for="(item, index) in planItems"
-          :key="item.id || index"
-          v-bind="item"
-          @click-item="openEditSheet(item)"
-        />
-      </div>
+        <div class="relative">
+          <TimelineItem
+            v-for="(item, index) in planItems"
+            :key="item.id || index"
+            v-bind="item"
+            :read-only="isPublicView"
+            @click-item="!isPublicView && openEditSheet(item)"
+          />
+        </div>
+      </template>
     </main>
 
     <!-- FAB: Add Item -->
     <button
+      v-if="!isPublicView"
       @click="openEditSheet()"
       class="fixed bottom-28 right-6 w-14 h-14 bg-forest-400 text-white rounded-2xl shadow-soft-lg hover:bg-forest-500 hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer z-50"
     >
@@ -239,6 +311,7 @@ const handleDeleteActivity = async () => {
 
     <!-- Edit Activity Sheet -->
     <BaseBottomSheet
+      v-if="!isPublicView"
       :is-open="isSheetOpen"
       :title="currentActivity?.title ? '編輯行程' : '新增行程'"
       :has-unsaved-changes="isFormDirty"

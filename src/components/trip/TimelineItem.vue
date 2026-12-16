@@ -19,7 +19,7 @@ import {
   ImageIcon,
 } from "../../assets/icons";
 
-const props = defineProps<ActivityUI>();
+const props = defineProps<ActivityUI & { readOnly?: boolean }>();
 
 const emit = defineEmits(["click-item"]);
 
@@ -74,13 +74,14 @@ const handleImageClick = (e: Event) => {
     <!-- Right Content Card -->
     <div class="flex-1 pb-8 min-w-0">
       <div
-        @click="emit('click-item')"
-        class="card-base !p-4 group-hover:shadow-soft-lg transition-all cursor-pointer active:scale-[0.98] w-full"
-        :class="
+        @click="!props.readOnly && emit('click-item')"
+        class="card-base !p-4 group-hover:shadow-soft-lg transition-all w-full"
+        :class="[
           options && options.length > 0
             ? 'border-2 border-dashed border-forest-100 bg-forest-50/30'
-            : ''
-        "
+            : '',
+          readOnly ? '' : 'cursor-pointer active:scale-[0.98]',
+        ]"
       >
         <div class="flex justify-between items-start gap-3">
           <div class="space-y-1 min-w-0 flex-1">
@@ -154,6 +155,7 @@ const handleImageClick = (e: Event) => {
 
             <!-- Drag Handle (Simulated) -->
             <button
+              v-if="!readOnly"
               class="text-forest-100 group-hover:text-forest-300 transition-colors cursor-grab active:cursor-grabbing p-1"
             >
               <GripVertical :size="20" />

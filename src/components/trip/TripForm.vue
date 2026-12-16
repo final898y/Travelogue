@@ -40,6 +40,7 @@ interface TripFormData {
   endDate: string;
   coverImage: string;
   status: "ongoing" | "upcoming" | "finished";
+  isPublic: boolean;
   members: TripMember[];
 }
 
@@ -50,6 +51,7 @@ const getInitialData = (data?: Partial<Trip>): TripFormData => ({
   endDate: data?.endDate || tomorrow,
   coverImage: data?.coverImage || defaultCoverImage,
   status: data?.status || "upcoming",
+  isPublic: data?.isPublic ?? false,
   members: data?.members || [{ id: currentUserEmail, name: defaultMemberName }],
 });
 
@@ -206,6 +208,22 @@ const vFocus = {
       <span class="text-xs font-medium text-forest-600">預計總天數</span>
       <span class="text-sm font-bold text-forest-800">{{ daysCount }} 天</span>
     </div>
+
+    <label class="flex items-start gap-3 rounded-2xl bg-forest-50 p-4">
+      <input
+        v-model="formData.isPublic"
+        type="checkbox"
+        class="mt-1 accent-forest-500"
+      />
+      <span>
+        <span class="block text-sm font-bold text-forest-800"
+          >公開行程摘要</span
+        >
+        <span class="block text-xs text-gray-500"
+          >訪客可查看行程名稱、日期及活動名稱、時間、地點類別；訂位、費用、旅伴、備註與圖片不公開。</span
+        >
+      </span>
+    </label>
 
     <!-- Member Management -->
     <div class="space-y-3">
