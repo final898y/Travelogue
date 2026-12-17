@@ -26,6 +26,8 @@ describe("PublicTripsView", () => {
             title: "Tokyo",
             startDate: "2026-04-10",
             endDate: "2026-04-13",
+            days: [{ date: "2026-04-10", activities: [{ title: "Museum" }] }],
+            collections: [{ id: "item-1", title: "Cafe" }],
             bookings: [{ confirmationNo: "private" }],
           }),
         },

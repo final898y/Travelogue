@@ -494,70 +494,134 @@ const handleDeleteCollection = async () => {
       title="收藏資料"
       @close="closePublicDetail"
     >
-      <article v-if="selectedPublicCollection" class="space-y-5 pb-6">
-        <div>
-          <h2 class="text-xl font-bold text-forest-800">
+      <article v-if="selectedPublicCollection" class="space-y-6 pb-6">
+        <div class="flex items-center justify-between">
+          <h3 class="flex items-center gap-2 text-sm font-bold text-forest-400">
+            <Bookmark :size="18" /> 收藏內容
+          </h3>
+          <span
+            class="rounded-xl border-2 border-forest-100 bg-white px-3 py-1.5 text-xs font-bold text-forest-400"
+            >唯讀預覽</span
+          >
+        </div>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-forest-300">
+            來源類型
+          </p>
+          <div
+            class="flex w-fit items-center gap-3 rounded-xl border border-forest-50 bg-white p-3 shadow-soft-sm"
+          >
+            <span class="text-sm font-bold text-forest-600">{{
+              sourceLabel(selectedPublicCollection.source)
+            }}</span>
+          </div>
+        </section>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase text-forest-300">標題</p>
+          <h2 class="rounded-xl p-1 text-lg font-bold text-forest-800">
             {{ selectedPublicCollection.title }}
           </h2>
-          <p class="mt-2 text-sm text-gray-500">
-            {{ sourceLabel(selectedPublicCollection.source) }}
-            <span v-if="selectedPublicCollection.category">
-              · {{ selectedPublicCollection.category }}
-            </span>
+        </section>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase text-forest-300">標籤</p>
+          <div class="flex min-h-8 flex-wrap gap-2">
+            <span
+              v-for="tag in selectedPublicCollection.tags"
+              :key="tag"
+              class="rounded-full bg-forest-50 px-3 py-1 text-xs font-bold text-forest-500"
+              >#{{ tag }}</span
+            >
+            <span
+              v-if="selectedPublicCollection.tags.length === 0"
+              class="p-1 text-xs italic text-forest-200"
+              >無標籤</span
+            >
+          </div>
+        </section>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase text-forest-300">
+            連結 (來源 URL)
           </p>
-        </div>
-
-        <div class="flex flex-wrap gap-2">
-          <span
-            v-for="tag in selectedPublicCollection.tags"
-            :key="tag"
-            class="rounded-full bg-forest-50 px-3 py-1 text-xs font-medium text-forest-500"
-          >
-            #{{ tag }}
-          </span>
-        </div>
-
-        <div class="rounded-2xl bg-forest-50/60 p-4">
-          <p class="mb-1 text-xs font-bold text-forest-400">備註</p>
-          <p class="text-sm text-gray-400">登入白名單帳號後可查看</p>
-        </div>
-
-        <div
-          class="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-forest-100 bg-forest-50/40 text-forest-300"
-          aria-label="圖片僅登入後可查看"
-        >
-          <ImageIcon :size="24" />
-          <p class="mt-2 text-xs">圖片登入後可查看</p>
-        </div>
-
-        <div class="space-y-3 border-t border-forest-50 pt-4">
           <a
             :href="selectedPublicCollection.url"
             target="_blank"
             rel="noopener noreferrer"
-            class="block break-all text-sm font-bold text-forest-500 underline"
+            class="block truncate rounded-xl border border-forest-50 bg-white p-3 pr-10 font-mono text-sm text-sky-blue shadow-soft-sm"
           >
-            開啟收藏來源
+            {{ selectedPublicCollection.url }}
           </a>
-          <a
-            v-if="selectedPublicCollection.websiteUrl"
-            :href="selectedPublicCollection.websiteUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="block break-all text-sm text-forest-500 underline"
-          >
-            開啟官方網站
-          </a>
+        </section>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase text-forest-300">
+            地點連結 (Google Maps)
+          </p>
           <a
             v-if="selectedPublicCollection.mapUrl"
             :href="selectedPublicCollection.mapUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="block break-all text-sm text-forest-500 underline"
+            class="block truncate rounded-xl border border-forest-50 bg-white p-3 font-mono text-sm text-forest-500 shadow-soft-sm"
+            >{{ selectedPublicCollection.mapUrl }}</a
           >
-            在地圖中查看
-          </a>
-        </div>
+          <p v-else class="p-1 text-xs italic text-forest-200">
+            未設定地點連結
+          </p>
+        </section>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase text-forest-300">
+            店家 / 訂位連結 (可選)
+          </p>
+          <a
+            v-if="selectedPublicCollection.websiteUrl"
+            :href="selectedPublicCollection.websiteUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block truncate rounded-xl border border-forest-50 bg-white p-3 font-mono text-sm text-honey-orange shadow-soft-sm"
+            >{{ selectedPublicCollection.websiteUrl }}</a
+          >
+          <p v-else class="p-1 text-xs italic text-forest-200">
+            未設定店家連結
+          </p>
+        </section>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase text-forest-300">分類</p>
+          <div class="p-1 text-sm font-bold text-forest-600">
+            <span class="badge-forest">{{
+              selectedPublicCollection.category || "未分類"
+            }}</span>
+          </div>
+        </section>
+
+        <section class="space-y-2">
+          <p class="text-xs font-bold uppercase text-forest-300">備註</p>
+          <div
+            class="min-h-16 rounded-xl border border-forest-50 bg-cream-light p-3 text-sm text-gray-400"
+          >
+            登入白名單帳號後可查看
+          </div>
+        </section>
+
+        <section class="space-y-3">
+          <p
+            class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest-300"
+          >
+            <ImageIcon :size="14" /> 相關圖片
+          </p>
+          <div
+            class="flex min-h-36 flex-col items-center justify-center rounded-xl border border-dashed border-forest-100 bg-forest-50/40 text-forest-300"
+            aria-label="圖片僅登入後可查看"
+          >
+            <ImageIcon :size="24" />
+            <p class="mt-2 text-xs">圖片登入後可查看</p>
+          </div>
+        </section>
       </article>
     </BaseBottomSheet>
 

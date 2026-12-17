@@ -56,6 +56,7 @@ export {
   ExternalLink,
   ChevronDown,
   CheckCircle,
+  LockKeyhole,
   XCircle,
   AlertTriangle,
   AlertCircle,

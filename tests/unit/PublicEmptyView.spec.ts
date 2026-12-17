@@ -17,17 +17,19 @@ vi.mock("vue-router", () => ({
 
 describe("PublicEmptyView", () => {
   it.each([
-    ["booking", "預訂資訊"],
-    ["expense", "旅程記帳"],
-    ["preparation", "準備清單"],
-    ["setting", "更多設定"],
-  ])("shows a read-only explanation for %s", (tab, title) => {
+    ["booking", "預訂資訊", "東京往返航班"],
+    ["expense", "旅程記帳", "旅程支出總覽"],
+    ["preparation", "準備清單", "確認護照與旅行文件"],
+    ["setting", "更多功能", "旅程資料管理"],
+  ])("shows a sample feature preview for %s", (tab, title, sample) => {
     mockRoute.meta.publicTab = tab;
     const wrapper = mount(PublicEmptyView);
 
     expect(wrapper.text()).toContain(title);
-    expect(wrapper.text()).toContain("公開瀏覽不會載入私人資料");
-    expect(wrapper.text()).toContain("唯讀頁面");
+    expect(wrapper.text()).toContain(sample);
+    expect(wrapper.text()).toContain("這是功能示意");
+    expect(wrapper.text()).toContain("並非真實旅程資料");
+    expect(wrapper.text()).toContain("登入以使用完整功能");
   });
 
   it("returns to the shared public itinerary", async () => {

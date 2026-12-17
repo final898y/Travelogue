@@ -147,7 +147,8 @@ describe("CollectionView", () => {
     await wrapper.find(".card-base.group").trigger("click");
 
     expect(wrapper.text()).toContain("Public cafe");
-    expect(wrapper.text()).toContain("開啟收藏來源");
+    expect(wrapper.text()).toContain("連結 (來源 URL)");
+    expect(wrapper.text()).toContain("地點連結 (Google Maps)");
     expect(wrapper.text()).toContain("登入白名單帳號後可查看");
     expect(wrapper.text()).toContain("圖片登入後可查看");
   });
